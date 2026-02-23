@@ -159,17 +159,21 @@ def check_notion_page_exists(notion_token, database_id, gtask_id):
     payload = {
         'filter': {
             'property': 'GTask_ID',
-            'text': {
+            'rich_text': {
                 'equals': gtask_id
             }
         }
     }
 
-    response = requests.post(url, headers=headers, json=payload)
-    response.raise_for_status()
-
-    results = response.json().get('results', [])
-    return len(results) > 0
+    try:
+        response = requests.post(url, headers=headers, json=payload)
+        response.raise_for_status()
+        results = response.json().get('results', [])
+        return len(results) > 0
+    except requests.exceptions.HTTPError as e:
+        # 如果字段不存在或其他错误，假设不存在，继续创建
+        print(f"  ⚠️ 检查去重时出错: {e}，将继续创建")
+        return False
 
 
 def create_notion_page(notion_token, database_id, task_data):
@@ -217,7 +221,11 @@ def create_notion_page(notion_token, database_id, task_data):
     }
 
     response = requests.post(url, headers=headers, json=payload)
-    response.raise_for_status()
+
+    if response.status_code != 200:
+        print(f"  ❌ 创建失败: {response.status_code}")
+        print(f"  错误详情: {response.text}")
+        response.raise_for_status()
 
     return response.json()
 
